@@ -1,3 +1,5 @@
+> 📦 **Release 下载提示**：请前往对应的 GitLab 仓库查看或下载 Release（GitHub 端暂不重复上传）👉 [https://gitlab.com/xusu616/Free-Smart-lamp/-/releases](https://gitlab.com/xusu616/Free-Smart-lamp/-/releases) （[GitLab 仓库主页](https://gitlab.com/xusu616/Free-Smart-lamp)）
+
 # 本地开灯
 
 Android 手机直接通过 BLE 广播控制 LampSmart Pro 系列灯的实验性客户端
