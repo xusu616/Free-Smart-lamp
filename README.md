@@ -75,7 +75,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 在 Nvim 中打开项目根目录后，可用 `:!./gradlew :app:compileDebugKotlin` 或 `:!./gradlew assembleDebug`。LSP 用于补全和即时诊断，实际编译结果以 Gradle 为准。本项目不修改你的 Nvim 配置。
 
-保持 `.keys/debug.keystore`，覆盖安装就能保留已有的控制器编号。新检出且没有密钥时，构建会生成本地调试密钥；不同密钥的 APK 通常无法覆盖安装之前的版本。包名、SharedPreferences 名称和原有字段与旧版一致，当前版本号为 0.3.0 / versionCode 4。0.3.0 首次启动会选择新增的「智灯 Pro」模式，保留控制器编号；之后保留用户选择的模式。
+保持并单独备份 `.keys/debug.keystore`，覆盖安装就能保留已有的控制器编号。新检出且没有密钥时，只有 Debug 构建会生成本地调试密钥；Release 构建会停止并提示恢复现有密钥。同一次命令构建 Debug 和 Release 时也会先检查 Release 密钥，防止 Debug 自动生成的新密钥被当作原发布密钥。不同密钥的 APK 通常无法覆盖安装之前的版本。包名、SharedPreferences 名称和原有字段与旧版一致，当前版本号为 0.3.0 / versionCode 4。0.3.0 首次启动会选择新增的「智灯 Pro」模式，保留控制器编号；之后保留用户选择的模式。
 
 ### Release 版本
 
