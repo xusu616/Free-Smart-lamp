@@ -89,6 +89,8 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 最终文件为 `app/build/outputs/apk/release/app-release.apk`，已签名，可直接安装。混淆映射保存在 `app/build/outputs/mapping/release/mapping.txt`，排查该版本的崩溃日志时应保存对应映射。
 
+正式发布必须使用与已发布版本一致的签名证书，并核对包名与递增的 versionCode，以保留覆盖安装能力。发布前应将本地密钥的公开证书与上一版正式 APK 比较；证书不匹配时，先恢复原发布密钥，再签名和发布。
+
 ### 在 Windows 上编译
 
 复制完整项目及隐藏目录 `.keys/`。签名文件为 `.keys/debug.keystore`，存储密码和密钥密码均为 `android`，密钥别名为 `androiddebugkey`。它被 Git 忽略，因此仅复制 Git 中的文件不会包含密钥。
