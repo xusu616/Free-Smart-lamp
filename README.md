@@ -75,7 +75,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 在 Nvim 中打开项目根目录后，可用 `:!./gradlew :app:compileDebugKotlin` 或 `:!./gradlew assembleDebug`。LSP 用于补全和即时诊断，实际编译结果以 Gradle 为准。本项目不修改你的 Nvim 配置。
 
-保持并单独备份 `.keys/debug.keystore`，覆盖安装就能保留已有的控制器编号。新检出且没有密钥时，只有 Debug 构建会生成本地调试密钥；Release 构建会停止并提示恢复现有密钥。同一次命令构建 Debug 和 Release 时也会先检查 Release 密钥，防止 Debug 自动生成的新密钥被当作原发布密钥。不同密钥的 APK 通常无法覆盖安装之前的版本。包名、SharedPreferences 名称和原有字段与旧版一致，当前版本号为 0.3.0 / versionCode 4。0.3.0 首次启动会选择新增的「智灯 Pro」模式，保留控制器编号；之后保留用户选择的模式。
+保持并单独备份 `.keys/debug.keystore`，覆盖安装就能保留已有的控制器编号。新检出且没有密钥时，只有 Debug 构建会生成本地调试密钥；Release 构建会停止并提示恢复现有密钥。同一次命令构建 Debug 和 Release 时也会先检查 Release 密钥，防止 Debug 自动生成的新密钥被当作原发布密钥。不同密钥的 APK 通常无法覆盖安装之前的版本。包名、SharedPreferences 名称和原有字段与旧版一致，当前版本号为 0.3.1 / versionCode 5。0.3.0 引入的首次启动迁移会选择新增的「智灯 Pro」模式，保留控制器编号；之后保留用户选择的模式。
 
 ### Release 版本
 
@@ -89,7 +89,9 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 最终文件为 `app/build/outputs/apk/release/app-release.apk`，已签名，可直接安装。混淆映射保存在 `app/build/outputs/mapping/release/mapping.txt`，排查该版本的崩溃日志时应保存对应映射。
 
-正式发布必须使用与已发布版本一致的签名证书，并核对包名与递增的 versionCode，以保留覆盖安装能力。发布前应将本地密钥的公开证书与上一版正式 APK 比较；证书不匹配时，先恢复原发布密钥，再签名和发布。
+正式发布必须使用与目标已安装版本一致的签名证书，并核对包名与递增的 versionCode，以保留覆盖安装能力。发布前应将本地密钥的公开证书与对应的已安装 APK 比较；证书不匹配时，先恢复匹配的原密钥，再签名和发布。
+
+本次 0.3.1 Release 使用与维护者手机已安装 0.3.0 一致的现有密钥，证书 SHA-256 为 `a2913230ad7a4da2cf0934a217dcc96c30edc23a3881411fc06cda3442a3548e`，可覆盖该签名的 0.3.0。GitLab 旧公开版 0.2.1 使用另一份证书（SHA-256 为 `d79ffa0d7af06e2e6c94027f1bff877d26e8d3d0dc35ef29e83d83c257575e1d`），本次 APK 无法直接覆盖那份旧公开版。
 
 ### 在 Windows 上编译
 
@@ -162,7 +164,7 @@ settings.gradle.kts                      模块与依赖仓库
 
 2026-10-11 已在连接的 PLK110 手机上安装 0.3.0，保留原控制器编号。用户实灯验证确认：配对闪动两下，关灯和开灯均正常。该结果对应上述手机和灯具组合，其他型号仍需实测。
 
-本次新增功能保持版本号 0.3.0。用户实灯确认冷白、暖黄色温切换正常；设置 1 分钟定时并退出应用后，灯正常自动关闭。Release 构建、协议测试和 Android Lint 检查通过；已在手机上检查色包、色环、深色外观、波浪进度、定时输入校验及设置在重新打开后的保留。
+上述新增功能在 0.3.0 阶段完成。用户实灯确认冷白、暖黄色温切换正常；设置 1 分钟定时并退出应用后，灯正常自动关闭。Release 构建、协议测试和 Android Lint 检查通过；已在手机上检查色包、色环、深色外观、波浪进度、定时输入校验及设置在重新打开后的保留。
 
 同日换至 OnePlus 7 Pro（GM1911，Android 16），保留原控制器编号；用户实灯确认「松手应用」及「滑动发送」的色温、亮度调节正常。新增测试覆盖连续变化合并、松手后的最终发送、取消队列，以及红色加白变为粉色、白色端点保留色相和旧主题色读取。
 
