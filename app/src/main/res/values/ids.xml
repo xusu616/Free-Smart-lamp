@@ -1,6 +1,7 @@
 <resources>
     <item name="page" type="id" />
     <item name="status" type="id" />
+    <item name="bluetooth_action" type="id" />
     <item name="send_progress" type="id" />
     <item name="live_send_wave" type="id" />
     <item name="turn_on" type="id" />

@@ -30,9 +30,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withTranslation
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
+import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.FloatPropertyCompat
@@ -79,6 +82,7 @@ data class LampScreenCallbacks(
     val onTimer: (Int) -> Unit,
     val onModeSelected: (Int) -> Unit,
     val onThemeChanged: (ThemeSettings) -> Unit,
+    val onBluetoothAction: () -> Unit = {},
 )
 
 /** The complete screen lives here. Replace this file without changing Bluetooth or encoding. */
@@ -106,6 +110,7 @@ class LampScreen(
     private var progressAnimator: ValueAnimator? = null
     private var clockRunning = false
     private lateinit var status: TextView
+    private lateinit var bluetoothActionButton: MaterialButton
     private lateinit var progress: LinearProgressIndicator
     private lateinit var continuousWave: ContinuousWaveView
     private lateinit var applyLightingButton: MaterialButton
@@ -198,6 +203,18 @@ class LampScreen(
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         body.addView(status, fullWidth())
+        bluetoothActionButton = button("", R.id.bluetooth_action, tonal = true) {
+            callbacks.onBluetoothAction()
+        }.apply {
+            isVisible = false
+        }
+        body.addView(
+            bluetoothActionButton,
+            fullWidth(dp(48)).apply {
+                topMargin = dp(4)
+                bottomMargin = dp(8)
+            },
+        )
         progress = LinearProgressIndicator(context).apply {
             id = R.id.send_progress
             max = 1000
@@ -323,7 +340,11 @@ class LampScreen(
         slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
             override fun onStartTrackingTouch(slider: Slider) {
                 trackingSliders.add(slider)
-                if (state.lightingApplyMode == LightingApplyMode.WHILE_SLIDING) showFullWave()
+                if (state.lightingApplyMode == LightingApplyMode.WHILE_SLIDING &&
+                    state.bluetoothReadiness == BluetoothReadiness.READY
+                ) {
+                    showFullWave()
+                }
             }
             override fun onStopTrackingTouch(slider: Slider) {
                 trackingSliders.remove(slider)
@@ -468,9 +489,10 @@ class LampScreen(
     fun update(next: LampState) {
         val wasBusy = state.busy
         val previousTransmissionId = state.transmissionId
-        val wasContinuous = continuousWave.visibility == View.VISIBLE
+        val wasContinuous = continuousWave.isVisible
         state = next
         status.text = next.status
+        updateBluetoothAction(next)
         controls.forEach { it.isEnabled = !next.busy }
         lightingControls.forEach { it.isEnabled = !next.busy || next.sendingLighting }
         applyLightingButton.visibility = if (next.lightingApplyMode == LightingApplyMode.MANUAL) View.VISIBLE else View.GONE
@@ -502,7 +524,8 @@ class LampScreen(
             modeButton.text = context.resources.getStringArray(R.array.compatibility_modes)[next.mode]
             updateTimerSummary()
         }
-        val showContinuous = next.lightingApplyMode == LightingApplyMode.WHILE_SLIDING &&
+        val showContinuous = next.bluetoothReadiness == BluetoothReadiness.READY &&
+            next.lightingApplyMode == LightingApplyMode.WHILE_SLIDING &&
             (trackingSliders.isNotEmpty() || next.busy && next.sendingLighting)
         continuousWave.visibility = if (showContinuous) View.VISIBLE else View.INVISIBLE
         continuousWave.setRunning(showContinuous)
@@ -514,6 +537,30 @@ class LampScreen(
             progressAnimator?.cancel()
             progress.setProgressCompat(1000, false)
             fadeSendFeedback()
+        }
+    }
+
+    private fun updateBluetoothAction(next: LampState) {
+        when (next.bluetoothReadiness) {
+            BluetoothReadiness.PERMISSION_REQUIRED -> {
+                bluetoothActionButton.isVisible = true
+                bluetoothActionButton.setText(
+                    if (next.bluetoothPermissionPermanentlyDenied) {
+                        R.string.open_app_settings
+                    } else {
+                        R.string.grant_bluetooth_permission
+                    },
+                )
+            }
+            BluetoothReadiness.BLUETOOTH_DISABLED -> {
+                bluetoothActionButton.isVisible = true
+                bluetoothActionButton.setText(R.string.enable_bluetooth)
+            }
+            BluetoothReadiness.READY,
+            BluetoothReadiness.UNSUPPORTED,
+            BluetoothReadiness.ADVERTISING_UNAVAILABLE -> {
+                bluetoothActionButton.isVisible = false
+            }
         }
     }
 
@@ -790,9 +837,17 @@ private class LightingSlider(context: Context) : Slider(context) {
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val handled = super.onTouchEvent(event)
-        if (event.actionMasked == MotionEvent.ACTION_CANCEL) { dragging = false; animateHalo(0f) }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_UP -> if (!handled) performClick()
+            MotionEvent.ACTION_CANCEL -> {
+                dragging = false
+                animateHalo(0f)
+            }
+        }
         return handled
     }
+
+    override fun performClick(): Boolean = super.performClick()
 
     override fun onDetachedFromWindow() {
         haloAnimator?.cancel()
@@ -906,28 +961,41 @@ private class AnimatedLightingModes(context: Context, private val colors: LampCo
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        val saved = canvas.save()
-        bounds.set(0f, 0f, width.toFloat(), height.toFloat())
-        clip.rewind()
-        clip.addRoundRect(bounds, 24 * density, 24 * density, Path.Direction.CW)
-        canvas.clipPath(clip)
-        paint.style = Paint.Style.FILL
-        paint.color = colors.card
-        canvas.drawRect(bounds, paint)
-        if (indicatorWidth > 0) {
-            bounds.set(indicatorLeft, 3 * density, indicatorLeft + indicatorWidth, height - 3 * density)
-            paint.color = colors.primaryContainer
-            paint.alpha = if (findViewById<View>(selectedId)?.isEnabled == true) 255 else 96
-            canvas.drawRoundRect(bounds, 21 * density, 21 * density, paint)
-            paint.alpha = 255
+        val viewWidth = width.toFloat()
+        val viewHeight = height.toFloat()
+        val viewDensity = density
+        canvas.withSave {
+            bounds.set(0f, 0f, viewWidth, viewHeight)
+            clip.rewind()
+            clip.addRoundRect(bounds, 24 * viewDensity, 24 * viewDensity, Path.Direction.CW)
+            clipPath(clip)
+            paint.style = Paint.Style.FILL
+            paint.color = colors.card
+            drawRect(bounds, paint)
+            if (indicatorWidth > 0) {
+                bounds.set(
+                    indicatorLeft,
+                    3 * viewDensity,
+                    indicatorLeft + indicatorWidth,
+                    viewHeight - 3 * viewDensity,
+                )
+                paint.color = colors.primaryContainer
+                paint.alpha = if (findViewById<View>(selectedId)?.isEnabled == true) 255 else 96
+                drawRoundRect(bounds, 21 * viewDensity, 21 * viewDensity, paint)
+                paint.alpha = 255
+            }
+            super.dispatchDraw(this)
+            paint.style = Paint.Style.STROKE
+            paint.color = colors.outline
+            paint.strokeWidth = viewDensity
+            bounds.set(
+                viewDensity / 2,
+                viewDensity / 2,
+                viewWidth - viewDensity / 2,
+                viewHeight - viewDensity / 2,
+            )
+            drawRoundRect(bounds, 24 * viewDensity, 24 * viewDensity, paint)
         }
-        super.dispatchDraw(canvas)
-        paint.style = Paint.Style.STROKE
-        paint.color = colors.outline
-        paint.strokeWidth = density
-        bounds.set(density / 2, density / 2, width - density / 2, height - density / 2)
-        canvas.drawRoundRect(bounds, 24 * density, 24 * density, paint)
-        canvas.restoreToCount(saved)
     }
 
     override fun onDetachedFromWindow() {
@@ -1147,16 +1215,15 @@ private class BulbDrawable(tint: Int) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tint; style = Paint.Style.STROKE; strokeWidth = 1.7f; strokeCap = Paint.Cap.ROUND }
     private val bulb = RectF(5f, 2f, 19f, 16f)
     override fun draw(canvas: Canvas) {
-        val saved = canvas.save()
-        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
-        canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
-        canvas.drawArc(bulb, 35f, -250f, false, paint)
-        canvas.drawLine(6.3f, 13f, 9f, 17f, paint)
-        canvas.drawLine(17.7f, 13f, 15f, 17f, paint)
-        canvas.drawLine(9f, 17f, 15f, 17f, paint)
-        canvas.drawLine(9f, 20f, 15f, 20f, paint)
-        canvas.drawLine(10.5f, 22f, 13.5f, 22f, paint)
-        canvas.restoreToCount(saved)
+        canvas.withTranslation(bounds.left.toFloat(), bounds.top.toFloat()) {
+            scale(bounds.width() / 24f, bounds.height() / 24f)
+            drawArc(bulb, 35f, -250f, false, paint)
+            drawLine(6.3f, 13f, 9f, 17f, paint)
+            drawLine(17.7f, 13f, 15f, 17f, paint)
+            drawLine(9f, 17f, 15f, 17f, paint)
+            drawLine(9f, 20f, 15f, 20f, paint)
+            drawLine(10.5f, 22f, 13.5f, 22f, paint)
+        }
     }
     override fun setAlpha(alpha: Int) { paint.alpha = alpha }
     override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }

@@ -16,8 +16,8 @@ android {
         applicationId = "org.openlamp.local"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.3.1"
     }
 
     signingConfigs {
@@ -88,12 +88,32 @@ val createDebugKeystore by tasks.registering(Exec::class) {
     )
 }
 
+val requireReleaseKeystore by tasks.registering {
+    doLast {
+        val keystore = rootProject.file(".keys/debug.keystore")
+        if (!keystore.isFile) {
+            throw GradleException(
+                "Release 签名密钥缺失：${keystore.absolutePath}。请从备份恢复已发布版本的密钥；" +
+                    "Release 不会生成替代密钥，否则无法覆盖安装并保留灯具配对。",
+            )
+        }
+    }
+}
+
+createDebugKeystore.configure {
+    mustRunAfter(requireReleaseKeystore)
+}
+
 androidComponents.onVariants { variant ->
     variant.sources.assets?.addGeneratedSourceDirectory(prepareLicenseAssets, PrepareLicenseAssets::outputDirectory)
 }
 
-tasks.matching { it.name in setOf("validateSigningDebug", "validateSigningRelease") }.configureEach {
+tasks.matching { it.name == "validateSigningDebug" }.configureEach {
     dependsOn(createDebugKeystore)
+}
+
+tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+    dependsOn(requireReleaseKeystore)
 }
 
 dependencies {

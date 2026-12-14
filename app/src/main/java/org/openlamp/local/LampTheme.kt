@@ -3,6 +3,7 @@ package org.openlamp.local
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.DynamicColorsOptions
@@ -37,9 +38,13 @@ data class ThemeSettings(
     )
 
     fun save(prefs: SharedPreferences) {
-        prefs.edit().putBoolean("use_system_m3", useSystemM3).putString("color_pack", colorPack.name)
-            .putInt("custom_color", customColor).putFloat("custom_hue", customHue)
-            .putFloat("custom_base_value", customBaseValue).apply()
+        prefs.edit {
+            putBoolean("use_system_m3", useSystemM3)
+            putString("color_pack", colorPack.name)
+            putInt("custom_color", customColor)
+            putFloat("custom_hue", customHue)
+            putFloat("custom_base_value", customBaseValue)
+        }
     }
 
     fun createContext(base: Context): Context {
